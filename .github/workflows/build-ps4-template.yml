@@ -24,22 +24,24 @@ jobs:
         run: |
           URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/toolchain-llvm-18.2.zip"
           echo "Downloading $URL"
-          mkdir -p /tmp/openorbis-download
+          mkdir -p /tmp/openorbis-download /tmp/openorbis-extracted
           curl -L --fail "$URL" -o /tmp/openorbis.zip
           unzip -q /tmp/openorbis.zip -d /tmp/openorbis-download
-          echo "=== Top level ==="
           ls -la /tmp/openorbis-download
-          echo "=== Files sample ==="
-          find /tmp/openorbis-download -type f | head -n 100
-          echo "=== Link files ==="
-          find /tmp/openorbis-download -iname "*link*" | head -n 50
-          LINKX=$(find /tmp/openorbis-download -name link.x | head -n 1)
+          TARGZ=$(find /tmp/openorbis-download -name "*.tar.gz" | head -n 1)
+          echo "Inner archive: $TARGZ"
+          tar -xzf "$TARGZ" -C /tmp/openorbis-extracted
+          echo "=== Extracted top level ==="
+          ls -la /tmp/openorbis-extracted
+          find /tmp/openorbis-extracted -maxdepth 3 -type d | head -n 50
+          LINKX=$(find /tmp/openorbis-extracted -name link.x | head -n 1)
           if [ -n "$LINKX" ]; then
             SRC=$(dirname "$LINKX")
-          elif [ -d /tmp/openorbis-download/include ] && [ -d /tmp/openorbis-download/lib ]; then
-            SRC=/tmp/openorbis-download
+          elif [ -d /tmp/openorbis-extracted/include ] && [ -d /tmp/openorbis-extracted/lib ]; then
+            SRC=/tmp/openorbis-extracted
           else
             echo "ERROR: OpenOrbis structure not recognized"
+            find /tmp/openorbis-extracted -type f | head -n 100
             exit 1
           fi
           echo "OpenOrbis source dir: $SRC"
