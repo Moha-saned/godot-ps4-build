@@ -22,11 +22,10 @@ jobs:
 
       - name: Install OpenOrbis
         run: |
-          URL=$(curl -s https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest \
-            | jq -r '.assets[] | select(.name | endswith(".tar.gz")) | .browser_download_url' | head -n 1)
+          URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/v0.5.3.tar.gz"
           echo "Downloading $URL"
           mkdir -p /tmp/openorbis-download
-          curl -L "$URL" | tar -xz -C /tmp/openorbis-download
+          curl -L --fail "$URL" | tar -xz -C /tmp/openorbis-download
           find /tmp/openorbis-download -maxdepth 3 -type d | head -n 50
           LINKX=$(find /tmp/openorbis-download -name link.x | head -n 1)
           test -n "$LINKX"
