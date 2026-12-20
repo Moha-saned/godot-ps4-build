@@ -1,0 +1,60 @@
+name: Build Godot PS4 template
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build glslang-tools scons \
+            python3 python3-venv pkg-config curl git xz-utils wget lsb-release \
+            software-properties-common gnupg libxml2
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 21
+          sudo apt-get install -y clang-21 lld-21 llvm-21
+          clang-21 --version
+
+      - name: Install OpenOrbis from PacBrew
+        run: |
+          wget https://github.com/PacBrew/pacbrew-pacman/releases/download/v1.1/pacbrew-pacman-1.1.deb
+          sudo apt-get install -y ./pacbrew-pacman-1.1.deb
+          sudo pacbrew-pacman -Sy --noconfirm
+          sudo pacbrew-pacman -S --noconfirm ps4-openorbis
+          ls /opt/pacbrew/ps4/openorbis
+
+      - name: Clone ps4-kit
+        run: |
+          git clone --depth 1 https://github.com/iHaiDeeZ/ps4-kit.git "$HOME/ps4-kit"
+          mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
+            "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
+            "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
+
+      - name: Build libc++ for PS4
+        run: bash "$HOME/ps4-kit/toolchain/build-libcxx.sh"
+
+      - name: Build Mesa RADV for PS4
+        run: bash "$HOME/ps4-kit/gpu/build-mesa.sh"
+
+      - name: Clone Godot PS4
+        run: git clone --depth 1 --branch ps4 https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
+
+      - name: Build Godot PS4 template
+        run: |
+          cd "$HOME/godot"
+          platform/ps4/build.sh template_release
+
+      - name: Upload template
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-ps4-template
+          path: |
+            ~/godot/bin/ps4/template_release/eboot.bin
+            ~/ps4-kit/scripts/make-pkg.sh
+            ~/ps4-kit/scripts/gp4-fix-dirs.py
+          if-no-files-found: error
