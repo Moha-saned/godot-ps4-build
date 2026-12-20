@@ -124,21 +124,19 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
-              -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO" \
+              -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
               -DBUILD_SHARED_LIBS=OFF \
               -DENABLE_LIBKRB5=OFF
-            cmake --build "$HOME/ps4kit-build/build/libsmb2" -j"$(nproc)"
-            cmake --install "$HOME/ps4kit-build/build/libsmb2" || true
-            if [ ! -f "$SYSROOT/lib/libsmb2.a" ]; then
-              FOUND=$(find "$HOME/ps4kit-build/build/libsmb2" "$SYSROOT" -name "libsmb2.a" | head -n 1)
-              echo "Found libsmb2.a: $FOUND"
-              if [ -z "$FOUND" ]; then
-                find "$HOME/ps4kit-build/build/libsmb2" -type f | head -n 100
-                exit 1
-              fi
-              mkdir -p "$SYSROOT/lib"
-              cp -f "$FOUND" "$SYSROOT/lib/libsmb2.a"
+            cmake --build "$HOME/ps4kit-build/build/libsmb2" --target smb2 -j"$(nproc)"
+            mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
+            FOUND=$(find "$HOME/ps4kit-build/build/libsmb2" -name "libsmb2.a" | head -n 1)
+            echo "Found libsmb2.a: $FOUND"
+            if [ -z "$FOUND" ]; then
+              find "$HOME/ps4kit-build/build/libsmb2" -type f | head -n 100
+              exit 1
             fi
+            cp -f "$FOUND" "$SYSROOT/lib/libsmb2.a"
+            cp -rf "$HOME/ps4kit-build/src/libsmb2/include/smb2" "$SYSROOT/include/" || true
           fi
           ls -lh "$SYSROOT/lib/libsmb2.a"
           ls -la "$SYSROOT/lib"
