@@ -139,6 +139,31 @@ jobs:
             cp -rf "$HOME/ps4kit-build/src/libsmb2/include/smb2" "$SYSROOT/include/" || true
           fi
           ls -lh "$SYSROOT/lib/libsmb2.a"
+
+      - name: Build libnfs for PS4
+        run: |
+          SYSROOT="$HOME/ps4kit-build/sysroot"
+          if [ ! -f "$SYSROOT/lib/libnfs.a" ]; then
+            git clone --depth 1 https://github.com/sahlberg/libnfs.git "$HOME/ps4kit-build/src/libnfs"
+            cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
+              -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
+              -DBUILD_SHARED_LIBS=OFF \
+              -DENABLE_LIBKRB5=OFF
+            cmake --build "$HOME/ps4kit-build/build/libnfs" --target nfs -j"$(nproc)"
+            mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
+            FOUND=$(find "$HOME/ps4kit-build/build/libnfs" -name "libnfs.a" | head -n 1)
+            echo "Found libnfs.a: $FOUND"
+            if [ -z "$FOUND" ]; then
+              find "$HOME/ps4kit-build/build/libnfs" -type f | head -n 100
+              exit 1
+            fi
+            cp -f "$FOUND" "$SYSROOT/lib/libnfs.a"
+            cp -rf "$HOME/ps4kit-build/src/libnfs/include/nfsc" "$SYSROOT/include/" || true
+          fi
+          ls -lh "$SYSROOT/lib/libnfs.a"
           ls -la "$SYSROOT/lib"
 
       - name: Clone Godot PS4
