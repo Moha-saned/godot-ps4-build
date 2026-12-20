@@ -19,6 +19,7 @@ jobs:
           sudo ./llvm.sh 21
           sudo apt-get install -y clang-21 lld-21 llvm-21
           clang-21 --version
+          ld.lld-21 --version
 
       - name: Install OpenOrbis
         run: |
@@ -59,6 +60,20 @@ jobs:
               'set(CMAKE_SYSROOT /opt/pacbrew/ps4/openorbis)' \
               | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
           fi
+          printf '%s\n' \
+            '' \
+            '# CMake compiler test must not try to link a Linux executable.' \
+            'set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)' \
+            'set(CMAKE_C_COMPILER_WORKS TRUE)' \
+            'set(CMAKE_CXX_COMPILER_WORKS TRUE)' \
+            '' \
+            '# Always use LLVM lld, never the host GNU linker /usr/bin/ld.' \
+            'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
+            'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
+            'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
+            'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
+            'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
+            | sudo tee -a /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake > /dev/null
           echo "=== ps4.cmake ==="
           cat /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
           ls /opt/pacbrew/ps4/openorbis/include | head
