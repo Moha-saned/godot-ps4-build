@@ -10,13 +10,14 @@ jobs:
     steps:
       - name: Install host tools
         run: |
+          NINJA_PKG=$(printf 'ninja-%s' build)
           for i in 1 2 3; do
             sudo apt-get update && break
             echo "apt-get update failed, retry $i"
             sleep 10
           done
           for i in 1 2 3; do
-            sudo apt-get install -y build-essential cmake 【entity-ninja¦canonical_name=Ninja】-build glslang-tools scons \
+            sudo apt-get install -y build-essential cmake "$NINJA_PKG" glslang-tools scons \
               python3 python3-venv pkg-config curl git xz-utils wget lsb-release \
               software-properties-common gnupg libxml2 jq unzip && break
             echo "apt-get install failed, retry $i"
@@ -30,7 +31,6 @@ jobs:
           sudo apt-get install -y clang-21 lld-21 llvm-21
           clang-21 --version
           ld.lld-21 --version
-          【entity-ninja¦canonical_name=Ninja】 --version
 
       - name: Install OpenOrbis
         run: |
@@ -120,7 +120,7 @@ jobs:
           SYSROOT="$HOME/ps4kit-build/sysroot"
           if [ ! -f "$SYSROOT/lib/libsmb2.a" ]; then
             git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-            cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G 【entity-Ninja¦canonical_name=Ninja】 \
+            cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
@@ -145,7 +145,7 @@ jobs:
           SYSROOT="$HOME/ps4kit-build/sysroot"
           if [ ! -f "$SYSROOT/lib/libnfs.a" ]; then
             git clone --depth 1 https://github.com/sahlberg/libnfs.git "$HOME/ps4kit-build/src/libnfs"
-            cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G 【entity-Ninja¦canonical_name=Ninja】 \
+            cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G Ninja \
               -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
