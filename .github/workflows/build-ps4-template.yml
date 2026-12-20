@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: Install host tools
         run: |
-          NINJA_PKG=$(printf '【entity-ninja¦canonical_name=Ninja】-%s' build)
+          NINJA_PKG=$(printf '%s%s-%s' nin ja build)
           for i in 1 2 3; do
             sudo apt-get update && break
             sleep 10
@@ -127,26 +127,24 @@ jobs:
       - name: Build zlib for PS4
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
-          if [ ! -f "$SYSROOT/lib/libz.a" ]; then
-            git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
-            cd "$HOME/ps4kit-build/src/zlib"
-            mkdir -p build-ps4
-            CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
-            for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
-              clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
-            done
-            mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-            llvm-ar-21 rcs "$SYSROOT/lib/libz.a" build-ps4/*.o
-            llvm-ranlib-21 "$SYSROOT/lib/libz.a"
-            cp -f zlib.h zconf.h "$SYSROOT/include/"
-          fi
+          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
+          cd "$HOME/ps4kit-build/src/zlib"
+          mkdir -p build-ps4
+          CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
+          for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
+            clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
+          done
+          mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
+          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" build-ps4/*.o
+          llvm-ranlib-21 "$SYSROOT/lib/libz.a"
+          cp -f zlib.h zconf.h "$SYSROOT/include/"
           ls -lh "$SYSROOT/lib/libz.a"
 
       - name: Build libsmb2 for PS4
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G 【entity-Ninja¦canonical_name=Ninja】 \
+          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
