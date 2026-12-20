@@ -11,7 +11,7 @@ jobs:
       - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build glslang-tools scons \
+          sudo apt-get install -y build-essential cmake 【entity-ninja¦canonical_name=Ninja】-build glslang-tools scons \
             python3 python3-venv pkg-config curl git xz-utils wget lsb-release \
             software-properties-common gnupg libxml2 jq unzip
           wget https://apt.llvm.org/llvm.sh
@@ -95,6 +95,31 @@ jobs:
 
       - name: Build Mesa RADV for PS4
         run: bash "$HOME/ps4-kit/gpu/build-mesa.sh"
+
+      - name: Build zlib for PS4
+        run: |
+          SYSROOT="$HOME/ps4kit-build/sysroot"
+          echo "=== sysroot/lib before zlib ==="
+          ls -la "$SYSROOT/lib" || true
+          if [ ! -f "$SYSROOT/lib/libz.a" ]; then
+            git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
+            cd "$HOME/ps4kit-build/src/zlib"
+            mkdir -p build-ps4
+            CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -fPIC -funwind-tables -march=btver2 -O2 -isysroot /opt/pacbrew/ps4/openorbis -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
+            for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
+              echo "Compiling $f"
+              clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
+            done
+            mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
+            llvm-ar-21 rcs "$SYSROOT/lib/libz.a" build-ps4/*.o
+            llvm-ranlib-21 "$SYSROOT/lib/libz.a"
+            cp -f zlib.h zconf.h "$SYSROOT/include/"
+          fi
+          echo "=== libz.a ==="
+          ls -lh "$SYSROOT/lib/libz.a"
+          llvm-ar-21 t "$SYSROOT/lib/libz.a"
+          echo "=== sysroot/lib after zlib ==="
+          ls -la "$SYSROOT/lib"
 
       - name: Clone Godot PS4
         run: |
