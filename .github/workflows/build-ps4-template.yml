@@ -124,7 +124,7 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
-              -DCMAKE_C_FLAGS="-fshort-wchar" \
+              -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO" \
               -DBUILD_SHARED_LIBS=OFF \
               -DENABLE_LIBKRB5=OFF
             cmake --build "$HOME/ps4kit-build/build/libsmb2" -j"$(nproc)"
