@@ -104,7 +104,7 @@ jobs:
             git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
             cd "$HOME/ps4kit-build/src/zlib"
             mkdir -p build-ps4
-            CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isysroot /opt/pacbrew/ps4/openorbis -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
+            CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isysroot /opt/pacbrew/ps4/openorbis -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
             for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
               clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
             done
@@ -124,11 +124,9 @@ jobs:
               -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
+              -DCMAKE_C_FLAGS="-fshort-wchar" \
               -DBUILD_SHARED_LIBS=OFF \
-              -DBUILD_EXAMPLES=OFF \
-              -DBUILD_TESTS=OFF \
-              -DENABLE_LIBKRB5=OFF \
-              -DENABLE_WERROR=OFF
+              -DENABLE_LIBKRB5=OFF
             cmake --build "$HOME/ps4kit-build/build/libsmb2" -j"$(nproc)"
             cmake --install "$HOME/ps4kit-build/build/libsmb2" || true
             if [ ! -f "$SYSROOT/lib/libsmb2.a" ]; then
