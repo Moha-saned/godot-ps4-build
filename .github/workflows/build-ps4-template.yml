@@ -27,10 +27,21 @@ jobs:
           mkdir -p /tmp/openorbis-download
           curl -L --fail "$URL" -o /tmp/openorbis.zip
           unzip -q /tmp/openorbis.zip -d /tmp/openorbis-download
-          find /tmp/openorbis-download -maxdepth 3 -type d | head -n 50
+          echo "=== Top level ==="
+          ls -la /tmp/openorbis-download
+          echo "=== Files sample ==="
+          find /tmp/openorbis-download -type f | head -n 100
+          echo "=== Link files ==="
+          find /tmp/openorbis-download -iname "*link*" | head -n 50
           LINKX=$(find /tmp/openorbis-download -name link.x | head -n 1)
-          test -n "$LINKX"
-          SRC=$(dirname "$LINKX")
+          if [ -n "$LINKX" ]; then
+            SRC=$(dirname "$LINKX")
+          elif [ -d /tmp/openorbis-download/include ] && [ -d /tmp/openorbis-download/lib ]; then
+            SRC=/tmp/openorbis-download
+          else
+            echo "ERROR: OpenOrbis structure not recognized"
+            exit 1
+          fi
           echo "OpenOrbis source dir: $SRC"
           sudo mkdir -p /opt/pacbrew/ps4
           sudo cp -a "$SRC" /opt/pacbrew/ps4/openorbis
