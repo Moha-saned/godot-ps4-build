@@ -56,8 +56,6 @@ jobs:
           if ! grep -q "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h; then
             printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/ps4/openorbis/include/stdlib.h > /dev/null
           fi
-          echo "=== CMake files in OpenOrbis ==="
-          find /opt/pacbrew/ps4/openorbis -iname "*.cmake" | head -n 50
           sudo mkdir -p /opt/pacbrew/ps4/openorbis/cmake
           if [ -f /opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake ]; then
             echo 'include("/opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake")' | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
@@ -73,23 +71,16 @@ jobs:
           fi
           printf '%s\n' \
             '' \
-            '# CMake compiler test must not try to link a Linux executable.' \
             'set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)' \
             'set(CMAKE_C_COMPILER_WORKS TRUE)' \
             'set(CMAKE_CXX_COMPILER_WORKS TRUE)' \
-            '' \
-            '# Always use LLVM lld, never the host GNU linker /usr/bin/ld.' \
             'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
             'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             | sudo tee -a /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake > /dev/null
-          echo "=== ps4.cmake ==="
           cat /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
-          ls /opt/pacbrew/ps4/openorbis/include | head
-          ls /opt/pacbrew/ps4/openorbis/lib | head
-          ls /opt/pacbrew/ps4/openorbis/bin/linux | head
 
       - name: Clone ps4-kit
         run: |
@@ -98,7 +89,6 @@ jobs:
           mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
             "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
             "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
-          echo "=== ps4-kit-toolchain.cmake ==="
           cat "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
 
       - name: Build libc++ for PS4
@@ -110,15 +100,12 @@ jobs:
       - name: Build zlib for PS4
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
-          echo "=== sysroot/lib before zlib ==="
-          ls -la "$SYSROOT/lib" || true
           if [ ! -f "$SYSROOT/lib/libz.a" ]; then
             git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
             cd "$HOME/ps4kit-build/src/zlib"
             mkdir -p build-ps4
             CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isysroot /opt/pacbrew/ps4/openorbis -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
             for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
-              echo "Compiling $f"
               clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
             done
             mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
@@ -126,10 +113,36 @@ jobs:
             llvm-ranlib-21 "$SYSROOT/lib/libz.a"
             cp -f zlib.h zconf.h "$SYSROOT/include/"
           fi
-          echo "=== libz.a ==="
           ls -lh "$SYSROOT/lib/libz.a"
-          llvm-ar-21 t "$SYSROOT/lib/libz.a"
-          echo "=== sysroot/lib after zlib ==="
+
+      - name: Build libsmb2 for PS4
+        run: |
+          SYSROOT="$HOME/ps4kit-build/sysroot"
+          if [ ! -f "$SYSROOT/lib/libsmb2.a" ]; then
+            git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
+            cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
+              -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_EXAMPLES=OFF \
+              -DBUILD_TESTS=OFF \
+              -DENABLE_LIBKRB5=OFF \
+              -DENABLE_WERROR=OFF
+            cmake --build "$HOME/ps4kit-build/build/libsmb2" -j"$(nproc)"
+            cmake --install "$HOME/ps4kit-build/build/libsmb2" || true
+            if [ ! -f "$SYSROOT/lib/libsmb2.a" ]; then
+              FOUND=$(find "$HOME/ps4kit-build/build/libsmb2" "$SYSROOT" -name "libsmb2.a" | head -n 1)
+              echo "Found libsmb2.a: $FOUND"
+              if [ -z "$FOUND" ]; then
+                find "$HOME/ps4kit-build/build/libsmb2" -type f | head -n 100
+                exit 1
+              fi
+              mkdir -p "$SYSROOT/lib"
+              cp -f "$FOUND" "$SYSROOT/lib/libsmb2.a"
+            fi
+          fi
+          ls -lh "$SYSROOT/lib/libsmb2.a"
           ls -la "$SYSROOT/lib"
 
       - name: Clone Godot PS4
