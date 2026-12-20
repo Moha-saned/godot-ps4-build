@@ -28,7 +28,6 @@ jobs:
           curl -L --fail "$URL" -o /tmp/openorbis.zip
           unzip -q /tmp/openorbis.zip -d /tmp/openorbis-download
           TARGZ=$(find /tmp/openorbis-download -name "*.tar.gz" | head -n 1)
-          echo "Inner archive: $TARGZ"
           tar -xzf "$TARGZ" -C /tmp/openorbis-extracted
           LINKX=$(find /tmp/openorbis-extracted -name link.x | head -n 1)
           if [ -n "$LINKX" ]; then
@@ -40,16 +39,14 @@ jobs:
             find /tmp/openorbis-extracted -type f | head -n 100
             exit 1
           fi
-          echo "OpenOrbis source dir: $SRC"
           sudo mkdir -p /opt/pacbrew/ps4
           sudo cp -a "$SRC" /opt/pacbrew/ps4/openorbis
           sudo chmod -R +x /opt/pacbrew/ps4/openorbis/bin || true
           if ! grep -q "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h; then
-            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(void *, const void *, const void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/ps4/openorbis/include/stdlib.h > /dev/null
+            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/ps4/openorbis/include/stdlib.h > /dev/null
             echo "Patched stdlib.h with qsort_s declaration"
           fi
           grep -n "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h
-          ls /opt/pacbrew/ps4/openorbis
           ls /opt/pacbrew/ps4/openorbis/include | head
           ls /opt/pacbrew/ps4/openorbis/lib | head
           ls /opt/pacbrew/ps4/openorbis/bin/linux | head
