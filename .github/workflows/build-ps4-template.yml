@@ -23,7 +23,6 @@ jobs:
       - name: Install OpenOrbis
         run: |
           URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/toolchain-llvm-18.2.zip"
-          echo "Downloading $URL"
           mkdir -p /tmp/openorbis-download /tmp/openorbis-extracted
           curl -L --fail "$URL" -o /tmp/openorbis.zip
           unzip -q /tmp/openorbis.zip -d /tmp/openorbis-download
@@ -44,9 +43,24 @@ jobs:
           sudo chmod -R +x /opt/pacbrew/ps4/openorbis/bin || true
           if ! grep -q "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h; then
             printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/ps4/openorbis/include/stdlib.h > /dev/null
-            echo "Patched stdlib.h with qsort_s declaration"
           fi
-          grep -n "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h
+          echo "=== CMake files in OpenOrbis ==="
+          find /opt/pacbrew/ps4/openorbis -iname "*.cmake" | head -n 50
+          sudo mkdir -p /opt/pacbrew/ps4/openorbis/cmake
+          if [ -f /opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake ]; then
+            echo 'include("/opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake")' | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
+          else
+            printf '%s\n' \
+              'set(CMAKE_SYSTEM_NAME FreeBSD)' \
+              'set(CMAKE_SYSTEM_PROCESSOR x86_64)' \
+              'set(CMAKE_SYSTEM_VERSION 12)' \
+              'set(OPENORBIS /opt/pacbrew/ps4/openorbis)' \
+              'set(OO_PS4_TOOLCHAIN /opt/pacbrew/ps4/openorbis)' \
+              'set(CMAKE_SYSROOT /opt/pacbrew/ps4/openorbis)' \
+              | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
+          fi
+          echo "=== ps4.cmake ==="
+          cat /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
           ls /opt/pacbrew/ps4/openorbis/include | head
           ls /opt/pacbrew/ps4/openorbis/lib | head
           ls /opt/pacbrew/ps4/openorbis/bin/linux | head
@@ -58,6 +72,8 @@ jobs:
           mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
             "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
             "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
+          echo "=== ps4-kit-toolchain.cmake ==="
+          cat "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
 
       - name: Build libc++ for PS4
         run: bash "$HOME/ps4-kit/toolchain/build-libcxx.sh"
