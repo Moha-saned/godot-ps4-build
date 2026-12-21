@@ -257,7 +257,15 @@ jobs:
           export CFLAGS="-fshort-wchar"
           export CXXFLAGS="-fshort-wchar"
           cd "$HOME/godot"
-          "platform/$P/build.sh" template_release
+          if ! bash -x "platform/$P/build.sh" template_release; then
+            echo "=== build failed, logs ==="
+            find "$HOME" -name "*.log" -mmin -60 2>/dev/null | head -n 20
+            find "$HOME/ps4kit-build/logs" -type f 2>/dev/null | while read f; do
+              echo "--- $f"
+              tail -n 60 "$f"
+            done
+            exit 1
+          fi
 
       - name: Upload template
         uses: actions/upload-artifact@v4
