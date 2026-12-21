@@ -92,7 +92,10 @@ jobs:
           for f in $(find "$HOME/$P-kit/runtime" -name CMakeLists.txt); do
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
-            echo "patched $f"
+          done
+          grep -rl -- '--wrap=\|--undefined=' "$HOME/$P-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read f; do
+            sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
+            echo "wrap-patched $f"
           done
           cat "$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake"
 
@@ -102,16 +105,12 @@ jobs:
       - name: Check libc++ and overlay paths
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
-          find "$HOME/ps4kit-build" "$HOME/$P-kit" -name cstddef 2>/dev/null | head -n 20
-          find "$HOME/ps4kit-build" "$HOME/$P-kit" -type d -name "libc-overlay" 2>/dev/null | head -n 20
           CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
           if [ -z "$CSTD" ]; then
             echo "ERROR: cstddef not found anywhere"
-            find "$SYSROOT" -maxdepth 4 -type d | head -n 100
             exit 1
           fi
           CXXDIR=$(dirname "$CSTD")
-          echo "libc++ headers: $CXXDIR"
           mkdir -p "$SYSROOT/include/c++"
           if [ "$CXXDIR" != "$SYSROOT/include/c++/v1" ] && [ ! -e "$SYSROOT/include/c++/v1" ]; then
             ln -s "$CXXDIR" "$SYSROOT/include/c++/v1"
@@ -120,7 +119,6 @@ jobs:
             OVERLAY=$(find "$HOME/$P-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
             if [ -n "$OVERLAY" ]; then
               ln -s "$OVERLAY" "$SYSROOT/libc-overlay"
-              echo "linked overlay: $OVERLAY"
             fi
           fi
           ls "$SYSROOT/include/c++/v1/cstddef"
@@ -178,7 +176,6 @@ jobs:
           cp -f "$(find "$HOME/ps4kit-build/build/libnfs" -name libnfs.a | head -n 1)" "$SYSROOT/lib/libnfs.a"
           cp -rf "$HOME/ps4kit-build/src/libnfs/include/nfsc" "$SYSROOT/include/" || true
           ls -lh "$SYSROOT/lib/libnfs.a"
-          ls -la "$SYSROOT/lib"
 
       - name: Clone Godot
         run: |
@@ -187,26 +184,14 @@ jobs:
           for f in $(find "$HOME/godot/platform/$P" -name CMakeLists.txt); do
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
-            echo "patched $f"
+          done
+          grep -rl -- '--wrap=\|--undefined=' "$HOME/godot/platform/$P" | while read f; do
+            sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
+            echo "wrap-patched $f"
           done
 
       - name: Build Godot template
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           export CPATH="$SYSROOT/libc-overlay:$SYSROOT/include/c++/v1:$SYSROOT/include"
-          export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1:$SYSROOT/libc-overlay:$SYSROOT/include"
-          export C_INCLUDE_PATH="$SYSROOT/libc-overlay:$SYSROOT/include"
-          export CFLAGS="-fshort-wchar"
-          export CXXFLAGS="-fshort-wchar"
-          cd "$HOME/godot"
-          "platform/$P/build.sh" template_release
-
-      - name: Upload template
-        uses: actions/upload-artifact@v4
-        with:
-          name: godot-template
-          path: |
-            ~/godot/bin/*/template_release/eboot.bin
-            ~/*/scripts/make-pkg.sh
-            ~/*/scripts/gp4-fix-dirs.py
-          if-no-files-found: error
+          export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1:$SYSROOT/libc
