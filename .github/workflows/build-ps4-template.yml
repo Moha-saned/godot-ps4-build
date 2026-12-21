@@ -67,8 +67,8 @@ jobs:
             'set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)' \
             'set(CMAKE_C_COMPILER_WORKS TRUE)' \
             'set(CMAKE_CXX_COMPILER_WORKS TRUE)' \
-            'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
-            'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
+            'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
+            'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
@@ -81,6 +81,16 @@ jobs:
           mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
             "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
             "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
+          printf '%s\n' \
+            '' \
+            'string(APPEND CMAKE_C_FLAGS " -fshort-wchar")' \
+            'string(APPEND CMAKE_CXX_FLAGS " -fshort-wchar")' \
+            >> "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
+          for f in $(find "$HOME/ps4-kit/runtime" -name CMakeLists.txt); do
+            printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
+            mv "$f.tmp" "$f"
+            echo "patched $f"
+          done
           ls -la "$HOME/ps4-kit/toolchain"
           cat "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
 
@@ -96,8 +106,6 @@ jobs:
           find "$HOME/ps4kit-build" "$HOME/ps4-kit" -name cstddef 2>/dev/null | head -n 20
           echo "=== libc-overlay ==="
           find "$HOME/ps4kit-build" "$HOME/ps4-kit" -type d -name "libc-overlay" 2>/dev/null | head -n 20
-          echo "=== references ==="
-          grep -R "libc-overlay" -n "$HOME/ps4-kit" --include="*.sh" --include="*.cmake" --include="CMakeLists.txt" 2>/dev/null | head -n 60 || true
           CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
           if [ -z "$CSTD" ]; then
             echo "ERROR: cstddef not found anywhere"
@@ -117,7 +125,6 @@ jobs:
               echo "linked overlay: $OVERLAY"
             fi
           fi
-          ls -la "$SYSROOT" "$SYSROOT/include"
           ls "$SYSROOT/include/c++/v1/cstddef"
           ls "$SYSROOT/libc-overlay" || echo "WARNING: no libc-overlay"
 
@@ -144,7 +151,7 @@ jobs:
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G Ninja \
+          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G 【entity-Ninja¦canonical_name=Ninja】 \
             -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
@@ -177,6 +184,11 @@ jobs:
         run: |
           git clone --depth 1 --branch ps4 https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
           chmod +x "$HOME/godot/platform/ps4/build.sh" "$HOME/godot/platform/ps4/make-pkg.sh"
+          for f in $(find "$HOME/godot/platform/ps4" -name CMakeLists.txt); do
+            printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
+            mv "$f.tmp" "$f"
+            echo "patched $f"
+          done
           grep -R "libc-overlay\|c++/v1\|PS4KIT\|CPATH" -n "$HOME/godot/platform/ps4" | head -n 60 || true
 
       - name: Build Godot PS4 template
