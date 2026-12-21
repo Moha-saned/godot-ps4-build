@@ -1,4 +1,4 @@
-name: Build Godot PS4 template
+name: Build Godot 【entity-PS4¦canonical_name=PS4】 template
 
 on:
   workflow_dispatch:
@@ -107,6 +107,39 @@ jobs:
             sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
             echo "link-patched $f"
           done
+          cat >> "$HOME/$P-kit/runtime/${P}_string.c" <<'EOF'
+
+          typedef unsigned long ps4_size_t;
+          void qsort_s(void *base, ps4_size_t nmemb, ps4_size_t size,
+              int (*compar)(const void *, const void *, void *), void *arg) {
+            char *b = (char *)base;
+            for (ps4_size_t i = 1; i < nmemb; i++) {
+              for (ps4_size_t j = i; j > 0; j--) {
+                char *x = b + (j - 1) * size;
+                char *y = b + j * size;
+                if (compar(x, y, arg) <= 0) break;
+                for (ps4_size_t k = 0; k < size; k++) {
+                  char t = x[k]; x[k] = y[k]; y[k] = t;
+                }
+              }
+            }
+          }
+          static long ps4_syscall4(long n, long a, long b, long c, long d) {
+            long ret;
+            register long r10 __asm__("r10") = d;
+            __asm__ volatile("syscall" : "=a"(ret)
+              : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10)
+              : "rcx", "r11", "memory");
+            return ret;
+          }
+          int sceKernelJitCreateSharedMemory(const char *name,
+              ps4_size_t len, int prot, int *fd) {
+            return (int)ps4_syscall4(533, (long)name, (long)len, prot, (long)fd);
+          }
+          int sceKernelJitCreateAliasOfSharedMemory(int fd, int prot, int *out) {
+            return (int)ps4_syscall4(534, fd, prot, (long)out, 0);
+          }
+          EOF
 
       - name: Build libc++ for PS4
         run: bash "$HOME/$P-kit/toolchain/build-libcxx.sh"
