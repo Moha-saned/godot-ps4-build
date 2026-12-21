@@ -93,9 +93,16 @@ jobs:
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
           done
-          grep -rl -- '--wrap=\|--undefined=' "$HOME/$P-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
-            echo "wrap-patched $f"
+          grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/$P-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read f; do
+            sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
+            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
+            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
+            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
+            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
+            sed -i 's/--script=/-Wl,--script=/g' "$f"
+            sed -i 's/--script /-Wl,--script,/g' "$f"
+            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
+            echo "link-patched $f"
           done
 
       - name: Build libc++ for PS4
@@ -188,9 +195,16 @@ jobs:
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
           done
-          grep -rl -- '--wrap=\|--undefined=' "$HOME/godot/platform/$P" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
-            echo "wrap-patched $f"
+          grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/godot/platform/$P" | while read f; do
+            sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
+            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
+            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
+            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
+            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
+            sed -i 's/--script=/-Wl,--script=/g' "$f"
+            sed -i 's/--script /-Wl,--script,/g' "$f"
+            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
+            echo "link-patched $f"
           done
 
       - name: Build Godot template
