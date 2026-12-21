@@ -1,4 +1,4 @@
-name: Build Godot 【entity-PS4¦canonical_name=PS4】 template
+name: Build Godot template
 
 on:
   workflow_dispatch:
@@ -141,10 +141,10 @@ jobs:
           }
           EOF
 
-      - name: Build libc++ for PS4
+      - name: Build libcxx
         run: bash "$HOME/$P-kit/toolchain/build-libcxx.sh"
 
-      - name: Check libc++ and overlay paths
+      - name: Check libcxx paths
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
@@ -166,10 +166,10 @@ jobs:
           ls "$SYSROOT/include/c++/v1/cstddef"
           ls "$SYSROOT/libc-overlay" || echo "WARNING: no libc-overlay"
 
-      - name: Build Mesa RADV for PS4
+      - name: Build Mesa RADV
         run: bash "$HOME/$P-kit/gpu/build-mesa.sh"
 
-      - name: Build zlib for PS4
+      - name: Build zlib
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
@@ -185,7 +185,7 @@ jobs:
           cp -f zlib.h zconf.h "$SYSROOT/include/"
           ls -lh "$SYSROOT/lib/libz.a"
 
-      - name: Build libsmb2 for PS4
+      - name: Build libsmb2
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           GEN=$(printf '%s%s' Nin ja)
@@ -204,7 +204,7 @@ jobs:
           cp -rf "$HOME/ps4kit-build/src/libsmb2/include/smb2" "$SYSROOT/include/" || true
           ls -lh "$SYSROOT/lib/libsmb2.a"
 
-      - name: Build libnfs for PS4
+      - name: Build libnfs
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           GEN=$(printf '%s%s' Nin ja)
