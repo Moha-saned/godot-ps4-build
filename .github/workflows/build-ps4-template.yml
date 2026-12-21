@@ -49,7 +49,6 @@ jobs:
           sudo cp -a "$SRC" "/opt/pacbrew/$P/openorbis"
           sudo chmod -R +x "/opt/pacbrew/$P/openorbis/bin" || true
           ls "/opt/pacbrew/$P/openorbis/include/math.h"
-          ls "/opt/pacbrew/$P/openorbis/lib" | head -n 50
           if ! grep -q "qsort_s" "/opt/pacbrew/$P/openorbis/include/stdlib.h"; then
             printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a "/opt/pacbrew/$P/openorbis/include/stdlib.h" > /dev/null
           fi
@@ -74,6 +73,7 @@ jobs:
             'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
             'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
+            'string(APPEND CMAKE_EXE_LINKER_FLAGS " -Wl,--allow-multiple-definition")' \
             "string(APPEND CMAKE_EXE_LINKER_FLAGS \" -L/opt/pacbrew/$P/openorbis/lib\")" \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " -lkernel -lc -lm")' \
             'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
