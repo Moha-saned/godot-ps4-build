@@ -185,6 +185,8 @@ jobs:
           export CPATH="$SYSROOT/libc-overlay:$SYSROOT/include/c++/v1:$SYSROOT/include"
           export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1:$SYSROOT/libc-overlay:$SYSROOT/include"
           export C_INCLUDE_PATH="$SYSROOT/libc-overlay:$SYSROOT/include"
+          export CFLAGS="-fshort-wchar"
+          export CXXFLAGS="-fshort-wchar"
           cd "$HOME/godot"
           platform/ps4/build.sh template_release
 
