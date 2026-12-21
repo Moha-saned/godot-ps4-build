@@ -1,4 +1,4 @@
-name: Build Godot PS4 template
+name: Build Godot 【entity-PS4¦canonical_name=PS4】 template
 
 on:
   workflow_dispatch:
@@ -43,24 +43,24 @@ jobs:
           else
             SRC=/tmp/openorbis-extracted
           fi
-          sudo mkdir -p /opt/pacbrew/ps4
-          sudo cp -a "$SRC" /opt/pacbrew/ps4/openorbis
-          sudo chmod -R +x /opt/pacbrew/ps4/openorbis/bin || true
-          if ! grep -q "qsort_s" /opt/pacbrew/ps4/openorbis/include/stdlib.h; then
-            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/ps4/openorbis/include/stdlib.h > /dev/null
+          sudo mkdir -p /opt/pacbrew/【entity-ps4¦canonical_name=PS4】
+          sudo cp -a "$SRC" /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis
+          sudo chmod -R +x /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/bin || true
+          if ! grep -q "qsort_s" /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/include/stdlib.h; then
+            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/include/stdlib.h > /dev/null
           fi
-          sudo mkdir -p /opt/pacbrew/ps4/openorbis/cmake
-          if [ -f /opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake ]; then
-            echo 'include("/opt/pacbrew/ps4/openorbis/cmake_toolchain/openorbis.cmake")' | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
+          sudo mkdir -p /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake
+          if [ -f /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake_toolchain/openorbis.cmake ]; then
+            echo 'include("/opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake_toolchain/openorbis.cmake")' | sudo tee /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake/【entity-ps4¦canonical_name=PS4】.cmake
           else
             printf '%s\n' \
               'set(CMAKE_SYSTEM_NAME FreeBSD)' \
               'set(CMAKE_SYSTEM_PROCESSOR x86_64)' \
               'set(CMAKE_SYSTEM_VERSION 12)' \
-              'set(OPENORBIS /opt/pacbrew/ps4/openorbis)' \
-              'set(OO_PS4_TOOLCHAIN /opt/pacbrew/ps4/openorbis)' \
-              'set(CMAKE_SYSROOT /opt/pacbrew/ps4/openorbis)' \
-              | sudo tee /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake
+              'set(OPENORBIS /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis)' \
+              'set(OO_PS4_TOOLCHAIN /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis)' \
+              'set(CMAKE_SYSROOT /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis)' \
+              | sudo tee /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake/【entity-ps4¦canonical_name=PS4】.cmake
           fi
           printf '%s\n' \
             '' \
@@ -72,12 +72,12 @@ jobs:
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
-            | sudo tee -a /opt/pacbrew/ps4/openorbis/cmake/ps4.cmake > /dev/null
+            | sudo tee -a /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/cmake/【entity-ps4¦canonical_name=PS4】.cmake > /dev/null
 
-      - name: Clone ps4-kit
+      - name: Clone 【entity-ps4¦canonical_name=PS4】-kit
         run: |
-          git clone --depth 1 https://github.com/iHaiDeeZ/ps4-kit.git "$HOME/ps4-kit"
-          find "$HOME/ps4-kit" -name "*.sh" -exec chmod +x {} +
+          git clone --depth 1 https://github.com/iHaiDeeZ/ps4-kit.git "$HOME/【entity-ps4¦canonical_name=PS4】-kit"
+          find "$HOME/【entity-ps4¦canonical_name=PS4】-kit" -name "*.sh" -exec chmod +x {} +
           mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
             "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
             "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
@@ -85,17 +85,17 @@ jobs:
             '' \
             'string(APPEND CMAKE_C_FLAGS " -fshort-wchar")' \
             'string(APPEND CMAKE_CXX_FLAGS " -fshort-wchar")' \
-            >> "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
-          for f in $(find "$HOME/ps4-kit/runtime" -name CMakeLists.txt); do
+            >> "$HOME/【entity-ps4¦canonical_name=PS4】-kit/toolchain/【entity-ps4¦canonical_name=PS4】-kit-toolchain.cmake"
+          for f in $(find "$HOME/【entity-ps4¦canonical_name=PS4】-kit/runtime" -name CMakeLists.txt); do
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
             echo "patched $f"
           done
-          ls -la "$HOME/ps4-kit/toolchain"
-          cat "$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake"
+          ls -la "$HOME/【entity-ps4¦canonical_name=PS4】-kit/toolchain"
+          cat "$HOME/【entity-ps4¦canonical_name=PS4】-kit/toolchain/【entity-ps4¦canonical_name=PS4】-kit-toolchain.cmake"
 
-      - name: Build libc++ for PS4
-        run: bash "$HOME/ps4-kit/toolchain/build-libcxx.sh"
+      - name: Build libc++ for 【entity-PS4¦canonical_name=PS4】
+        run: bash "$HOME/【entity-ps4¦canonical_name=PS4】-kit/toolchain/build-libcxx.sh"
 
       - name: Check libc++ and overlay paths
         run: |
@@ -103,9 +103,9 @@ jobs:
           echo "=== sysroot ==="
           ls -la "$SYSROOT" || true
           echo "=== cstddef ==="
-          find "$HOME/ps4kit-build" "$HOME/ps4-kit" -name cstddef 2>/dev/null | head -n 20
+          find "$HOME/ps4kit-build" "$HOME/【entity-ps4¦canonical_name=PS4】-kit" -name cstddef 2>/dev/null | head -n 20
           echo "=== libc-overlay ==="
-          find "$HOME/ps4kit-build" "$HOME/ps4-kit" -type d -name "libc-overlay" 2>/dev/null | head -n 20
+          find "$HOME/ps4kit-build" "$HOME/【entity-ps4¦canonical_name=PS4】-kit" -type d -name "libc-overlay" 2>/dev/null | head -n 20
           CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
           if [ -z "$CSTD" ]; then
             echo "ERROR: cstddef not found anywhere"
@@ -119,7 +119,7 @@ jobs:
             ln -s "$CXXDIR" "$SYSROOT/include/c++/v1"
           fi
           if [ ! -e "$SYSROOT/libc-overlay" ]; then
-            OVERLAY=$(find "$HOME/ps4-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
+            OVERLAY=$(find "$HOME/【entity-ps4¦canonical_name=PS4】-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
             if [ -n "$OVERLAY" ]; then
               ln -s "$OVERLAY" "$SYSROOT/libc-overlay"
               echo "linked overlay: $OVERLAY"
@@ -128,21 +128,21 @@ jobs:
           ls "$SYSROOT/include/c++/v1/cstddef"
           ls "$SYSROOT/libc-overlay" || echo "WARNING: no libc-overlay"
 
-      - name: Build Mesa RADV for PS4
-        run: bash "$HOME/ps4-kit/gpu/build-mesa.sh"
+      - name: Build Mesa RADV for 【entity-PS4¦canonical_name=PS4】
+        run: bash "$HOME/【entity-ps4¦canonical_name=PS4】-kit/gpu/build-mesa.sh"
 
-      - name: Build zlib for PS4
+      - name: Build zlib for 【entity-PS4¦canonical_name=PS4】
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
           git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
           cd "$HOME/ps4kit-build/src/zlib"
-          mkdir -p build-ps4
-          CFLAGS="--sysroot=/opt/pacbrew/ps4/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/ps4/openorbis/include"
+          mkdir -p build-【entity-ps4¦canonical_name=PS4】
+          CFLAGS="--sysroot=/opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/【entity-ps4¦canonical_name=PS4】/openorbis/include"
           for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
-            clang-21 $CFLAGS -c "$f" -o "build-ps4/${f%.c}.o"
+            clang-21 $CFLAGS -c "$f" -o "build-【entity-ps4¦canonical_name=PS4】/${f%.c}.o"
           done
           mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" build-ps4/*.o
+          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" build-【entity-ps4¦canonical_name=PS4】/*.o
           llvm-ranlib-21 "$SYSROOT/lib/libz.a"
           cp -f zlib.h zconf.h "$SYSROOT/include/"
           ls -lh "$SYSROOT/lib/libz.a"
@@ -150,8 +150,9 @@ jobs:
       - name: Build libsmb2 for PS4
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
+          GEN=$(printf '%s%s' Nin ja)
           git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G 【entity-Ninja¦canonical_name=Ninja】 \
+          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G "$GEN" \
             -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
@@ -166,8 +167,9 @@ jobs:
       - name: Build libnfs for PS4
         run: |
           SYSROOT="$HOME/ps4kit-build/sysroot"
+          GEN=$(printf '%s%s' Nin ja)
           git clone --depth 1 https://github.com/sahlberg/libnfs.git "$HOME/ps4kit-build/src/libnfs"
-          cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G Ninja \
+          cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G "$GEN" \
             -DCMAKE_TOOLCHAIN_FILE="$HOME/ps4-kit/toolchain/ps4-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
@@ -200,14 +202,14 @@ jobs:
           export CFLAGS="-fshort-wchar"
           export CXXFLAGS="-fshort-wchar"
           cd "$HOME/godot"
-          platform/ps4/build.sh template_release
+          platform/【entity-ps4¦canonical_name=PS4】/build.sh template_release
 
       - name: Upload template
         uses: actions/upload-artifact@v4
         with:
-          name: godot-ps4-template
+          name: godot-【entity-ps4¦canonical_name=PS4】-template
           path: |
-            ~/godot/bin/ps4/template_release/eboot.bin
-            ~/ps4-kit/scripts/make-pkg.sh
-            ~/ps4-kit/scripts/gp4-fix-dirs.py
+            ~/godot/bin/【entity-ps4¦canonical_name=PS4】/template_release/eboot.bin
+            ~/【entity-ps4¦canonical_name=PS4】-kit/scripts/make-pkg.sh
+            ~/【entity-ps4¦canonical_name=PS4】-kit/scripts/gp4-fix-dirs.py
           if-no-files-found: error
