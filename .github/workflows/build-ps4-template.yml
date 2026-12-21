@@ -97,7 +97,6 @@ jobs:
             sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
             echo "wrap-patched $f"
           done
-          cat "$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake"
 
       - name: Build libc++ for PS4
         run: bash "$HOME/$P-kit/toolchain/build-libcxx.sh"
@@ -174,24 +173,4 @@ jobs:
           cmake --build "$HOME/ps4kit-build/build/libnfs" --target nfs -j"$(nproc)"
           mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
           cp -f "$(find "$HOME/ps4kit-build/build/libnfs" -name libnfs.a | head -n 1)" "$SYSROOT/lib/libnfs.a"
-          cp -rf "$HOME/ps4kit-build/src/libnfs/include/nfsc" "$SYSROOT/include/" || true
-          ls -lh "$SYSROOT/lib/libnfs.a"
-
-      - name: Clone Godot
-        run: |
-          git clone --depth 1 --branch "$P" https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
-          chmod +x "$HOME/godot/platform/$P/build.sh" "$HOME/godot/platform/$P/make-pkg.sh"
-          for f in $(find "$HOME/godot/platform/$P" -name CMakeLists.txt); do
-            printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
-            mv "$f.tmp" "$f"
-          done
-          grep -rl -- '--wrap=\|--undefined=' "$HOME/godot/platform/$P" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g; s/--undefined=/-Wl,--undefined=/g; s/-Wl,-Wl,/-Wl,/g' "$f"
-            echo "wrap-patched $f"
-          done
-
-      - name: Build Godot template
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          export CPATH="$SYSROOT/libc-overlay:$SYSROOT/include/c++/v1:$SYSROOT/include"
-          export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1:$SYSROOT/libc
+          cp -
