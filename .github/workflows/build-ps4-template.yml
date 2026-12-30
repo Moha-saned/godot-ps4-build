@@ -60,9 +60,7 @@ jobs:
             fi
           fi
           sudo chmod +x "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
-          ls -l "/opt/pacbrew/$P/openorbis/bin/" | head -n 40
-          file "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
-          ldd "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
+          ls -l "/opt/pacbrew/$P/openorbis/bin/create-fself"
           if ! grep -q "qsort_s" "/opt/pacbrew/$P/openorbis/include/stdlib.h"; then
             printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a "/opt/pacbrew/$P/openorbis/include/stdlib.h" > /dev/null
           fi
@@ -154,6 +152,17 @@ jobs:
             return (int)ps4_syscall4(534, fd, prot, (long)out, 0);
           }
           EOF
+
+      - name: Prepare sysroot
+        run: |
+          for i in 1 2 3; do
+            bash -x "$HOME/$P-kit/toolchain/prepare-sysroot.sh" && break
+            echo "retry $i"
+            sleep 15
+            if [ "$i" = "3" ]; then exit 1; fi
+          done
+          find "$HOME/ps4kit-build/sysroot" -name "crt*.o" 2>/dev/null
+          find "$HOME/ps4kit-build/sysroot" -name "link.x" 2>/dev/null
 
       - name: Build libcxx
         run: |
