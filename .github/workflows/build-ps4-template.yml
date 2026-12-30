@@ -20,7 +20,7 @@ jobs:
           for i in 1 2 3; do
             sudo apt-get install -y build-essential cmake "$NINJA_PKG" glslang-tools scons \
               python3 python3-venv pkg-config curl git xz-utils wget lsb-release \
-              software-properties-common gnupg libxml2 jq unzip && break
+              software-properties-common gnupg libxml2 jq unzip file && break
             sudo apt-get update
             sleep 10
             if [ "$i" = "3" ]; then exit 1; fi
@@ -49,6 +49,20 @@ jobs:
           sudo cp -a "$SRC" "/opt/pacbrew/$P/openorbis"
           sudo chmod -R +x "/opt/pacbrew/$P/openorbis/bin" || true
           ls "/opt/pacbrew/$P/openorbis/include/math.h"
+          echo "=== create-fself search ==="
+          find /tmp/openorbis-extracted -name "create-fself*" 2>/dev/null
+          sudo mkdir -p "/opt/pacbrew/$P/openorbis/bin"
+          if [ ! -e "/opt/pacbrew/$P/openorbis/bin/create-fself" ]; then
+            FSELF=$(find /tmp/openorbis-extracted -name "create-fself" -type f | head -n 1)
+            if [ -n "$FSELF" ]; then
+              sudo cp -a "$FSELF" "/opt/pacbrew/$P/openorbis/bin/create-fself"
+              echo "copied create-fself from $FSELF"
+            fi
+          fi
+          sudo chmod +x "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
+          ls -l "/opt/pacbrew/$P/openorbis/bin/" | head -n 40
+          file "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
+          ldd "/opt/pacbrew/$P/openorbis/bin/create-fself" || true
           if ! grep -q "qsort_s" "/opt/pacbrew/$P/openorbis/include/stdlib.h"; then
             printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a "/opt/pacbrew/$P/openorbis/include/stdlib.h" > /dev/null
           fi
