@@ -87,10 +87,29 @@ jobs:
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " -Wl,--allow-multiple-definition")' \
             "string(APPEND CMAKE_EXE_LINKER_FLAGS \" -L/opt/pacbrew/$P/openorbis/lib\")" \
-            'string(APPEND CMAKE_EXE_LINKER_FLAGS " -lkernel -lc -lm")' \
             'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
             'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
+            'set(_L "<CMAKE_C_COMPILER> <FLAGS>")' \
+            'string(APPEND _L " <CMAKE_C_LINK_FLAGS> <LINK_FLAGS>")' \
+            'string(APPEND _L " -fuse-ld=lld -nostdlib")' \
+            'string(APPEND _L " -Wl,--no-dynamic-linker")' \
+            'string(APPEND _L " -Wl,-m,elf_x86_64 -Wl,-pie")' \
+            'string(APPEND _L " -Wl,--eh-frame-hdr")' \
+            "string(APPEND _L \" /opt/pacbrew/$P/openorbis/lib/crt1.o\")" \
+            "string(APPEND _L \" /opt/pacbrew/$P/openorbis/lib/crti.o\")" \
+            'string(APPEND _L " <OBJECTS> -o <TARGET>")' \
+            'string(APPEND _L " <LINK_LIBRARIES>")' \
+            'string(APPEND _L " -Wl,--start-group")' \
+            'string(APPEND _L " -lkernel -lc -lSceLibcInternal")' \
+            "string(APPEND _L \" /opt/pacbrew/$P/openorbis/lib/libclang_rt.builtins-x86_64.a\")" \
+            'string(APPEND _L " -Wl,--end-group")' \
+            "string(APPEND _L \" /opt/pacbrew/$P/openorbis/lib/crtn.o\")" \
+            'set(CMAKE_C_LINK_EXECUTABLE "${_L}")' \
+            'string(REPLACE "<CMAKE_C_COMPILER>" "<CMAKE_CXX_COMPILER>" _LX "${_L}")' \
+            'string(REPLACE "<CMAKE_C_LINK_FLAGS>" "<CMAKE_CXX_LINK_FLAGS>" _LX "${_LX}")' \
+            'set(CMAKE_CXX_LINK_EXECUTABLE "${_LX}")' \
             | sudo tee -a "/opt/pacbrew/$P/openorbis/cmake/$P.cmake" > /dev/null
+          cat "/opt/pacbrew/$P/openorbis/cmake/$P.cmake"
 
       - name: Clone kit
         run: |
@@ -110,202 +129,4 @@ jobs:
           done
           grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/$P-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read f; do
             sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
-            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
-            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
-            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
-            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
-            sed -i 's/--script=/-Wl,--script=/g' "$f"
-            sed -i 's/--script /-Wl,--script,/g' "$f"
-            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
-            echo "link-patched $f"
-          done
-          cat >> "$HOME/$P-kit/runtime/${P}_string.c" <<'EOF'
-
-          typedef unsigned long ps4_size_t;
-          void qsort_s(void *base, ps4_size_t nmemb, ps4_size_t size,
-              int (*compar)(const void *, const void *, void *), void *arg) {
-            char *b = (char *)base;
-            for (ps4_size_t i = 1; i < nmemb; i++) {
-              for (ps4_size_t j = i; j > 0; j--) {
-                char *x = b + (j - 1) * size;
-                char *y = b + j * size;
-                if (compar(x, y, arg) <= 0) break;
-                for (ps4_size_t k = 0; k < size; k++) {
-                  char t = x[k]; x[k] = y[k]; y[k] = t;
-                }
-              }
-            }
-          }
-          static long ps4_syscall4(long n, long a, long b, long c, long d) {
-            long ret;
-            register long r10 __asm__("r10") = d;
-            __asm__ volatile("syscall" : "=a"(ret)
-              : "a"(n), "D"(a), "S"(b), "d"(c), "r"(r10)
-              : "rcx", "r11", "memory");
-            return ret;
-          }
-          int sceKernelJitCreateSharedMemory(const char *name,
-              ps4_size_t len, int prot, int *fd) {
-            return (int)ps4_syscall4(533, (long)name, (long)len, prot, (long)fd);
-          }
-          int sceKernelJitCreateAliasOfSharedMemory(int fd, int prot, int *out) {
-            return (int)ps4_syscall4(534, fd, prot, (long)out, 0);
-          }
-          EOF
-
-      - name: Prepare sysroot
-        run: |
-          for i in 1 2 3; do
-            bash -x "$HOME/$P-kit/toolchain/prepare-sysroot.sh" && break
-            echo "retry $i"
-            sleep 15
-            if [ "$i" = "3" ]; then exit 1; fi
-          done
-          find "$HOME/ps4kit-build/sysroot" -name "crt*.o" 2>/dev/null
-          find "$HOME/ps4kit-build/sysroot" -name "link.x" 2>/dev/null
-
-      - name: Build libcxx
-        run: |
-          for i in 1 2 3; do
-            bash "$HOME/$P-kit/toolchain/build-libcxx.sh" && break
-            echo "retry $i"
-            sleep 15
-            if [ "$i" = "3" ]; then exit 1; fi
-          done
-
-      - name: Check libcxx paths
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
-          if [ -z "$CSTD" ]; then
-            echo "ERROR: cstddef not found anywhere"
-            exit 1
-          fi
-          CXXDIR=$(dirname "$CSTD")
-          mkdir -p "$SYSROOT/include/c++"
-          if [ "$CXXDIR" != "$SYSROOT/include/c++/v1" ] && [ ! -e "$SYSROOT/include/c++/v1" ]; then
-            ln -s "$CXXDIR" "$SYSROOT/include/c++/v1"
-          fi
-          if [ ! -e "$SYSROOT/libc-overlay" ]; then
-            OVERLAY=$(find "$HOME/$P-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
-            if [ -n "$OVERLAY" ]; then
-              ln -s "$OVERLAY" "$SYSROOT/libc-overlay"
-            fi
-          fi
-          ls "$SYSROOT/include/c++/v1/cstddef"
-          ls "$SYSROOT/libc-overlay" || echo "WARNING: no libc-overlay"
-
-      - name: Build Mesa RADV
-        run: |
-          for i in 1 2 3; do
-            bash "$HOME/$P-kit/gpu/build-mesa.sh" && break
-            echo "retry $i"
-            sleep 15
-            if [ "$i" = "3" ]; then exit 1; fi
-          done
-
-      - name: Build zlib
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
-          cd "$HOME/ps4kit-build/src/zlib"
-          mkdir -p "build-$P"
-          CFLAGS="--sysroot=/opt/pacbrew/$P/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/$P/openorbis/include"
-          for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
-            clang-21 $CFLAGS -c "$f" -o "build-$P/${f%.c}.o"
-          done
-          mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" "build-$P"/*.o
-          llvm-ranlib-21 "$SYSROOT/lib/libz.a"
-          cp -f zlib.h zconf.h "$SYSROOT/include/"
-          ls -lh "$SYSROOT/lib/libz.a"
-
-      - name: Build libsmb2
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          GEN=$(printf '%s%s' Nin ja)
-          git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G "$GEN" \
-            -DCMAKE_TOOLCHAIN_FILE="$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
-            -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
-            -DBUILD_SHARED_LIBS=OFF -DENABLE_LIBKRB5=OFF
-          cmake --build "$HOME/ps4kit-build/build/libsmb2" --target smb2 -j"$(nproc)"
-          mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-          FOUND=$(find "$HOME/ps4kit-build/build/libsmb2" -name libsmb2.a | head -n 1)
-          echo "found: $FOUND"
-          cp -f "$FOUND" "$SYSROOT/lib/libsmb2.a"
-          cp -rf "$HOME/ps4kit-build/src/libsmb2/include/smb2" "$SYSROOT/include/" || true
-          ls -lh "$SYSROOT/lib/libsmb2.a"
-
-      - name: Build libnfs
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          GEN=$(printf '%s%s' Nin ja)
-          git clone --depth 1 https://github.com/sahlberg/libnfs.git "$HOME/ps4kit-build/src/libnfs"
-          cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G "$GEN" \
-            -DCMAKE_TOOLCHAIN_FILE="$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
-            -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
-            -DBUILD_SHARED_LIBS=OFF -DENABLE_LIBKRB5=OFF
-          cmake --build "$HOME/ps4kit-build/build/libnfs" --target nfs -j"$(nproc)"
-          mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-          FOUND=$(find "$HOME/ps4kit-build/build/libnfs" -name libnfs.a | head -n 1)
-          echo "found: $FOUND"
-          cp -f "$FOUND" "$SYSROOT/lib/libnfs.a"
-          cp -rf "$HOME/ps4kit-build/src/libnfs/include/nfsc" "$SYSROOT/include/" || true
-          ls -lh "$SYSROOT/lib/libnfs.a"
-
-      - name: Clone Godot
-        run: |
-          git clone --depth 1 --branch "$P" https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
-          chmod +x "$HOME/godot/platform/$P/build.sh" "$HOME/godot/platform/$P/make-pkg.sh"
-          for f in $(find "$HOME/godot/platform/$P" -name CMakeLists.txt); do
-            printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
-            mv "$f.tmp" "$f"
-          done
-          grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/godot/platform/$P" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
-            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
-            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
-            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
-            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
-            sed -i 's/--script=/-Wl,--script=/g' "$f"
-            sed -i 's/--script /-Wl,--script,/g' "$f"
-            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
-            echo "link-patched $f"
-          done
-
-      - name: Build Godot template
-        run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          export CPATH="$SYSROOT/libc-overlay"
-          export CPATH="$CPATH:$SYSROOT/include/c++/v1"
-          export CPATH="$CPATH:$SYSROOT/include"
-          export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1"
-          export CPLUS_INCLUDE_PATH="$CPLUS_INCLUDE_PATH:$SYSROOT/libc-overlay"
-          export CPLUS_INCLUDE_PATH="$CPLUS_INCLUDE_PATH:$SYSROOT/include"
-          export C_INCLUDE_PATH="$SYSROOT/libc-overlay"
-          export C_INCLUDE_PATH="$C_INCLUDE_PATH:$SYSROOT/include"
-          export CFLAGS="-fshort-wchar"
-          export CXXFLAGS="-fshort-wchar"
-          cd "$HOME/godot"
-          if ! bash -x "platform/$P/build.sh" template_release; then
-            echo "=== build log tail ==="
-            tail -n 120 "bin/$P/build-template_release.build.log" || true
-            echo "=== configure log tail ==="
-            tail -n 40 "bin/$P/build-template_release.configure.log" || true
-            exit 1
-          fi
-
-      - name: Upload template
-        uses: actions/upload-artifact@v4
-        with:
-          name: godot-template
-          path: |
-            ~/godot/bin/*/template_release/eboot.bin
-            ~/*/scripts/make-pkg.sh
-            ~/*/scripts/gp4-fix-dirs.py
-          if-no-files-found: error
+            sed -i 's/--undefined=/-Wl,--undefined=/g'
