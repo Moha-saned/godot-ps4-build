@@ -8,24 +8,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
-      P: ${{ format('{0}{1}', 'p', 's4') }}
+      PLATFORM_TAG: ps4
+      SYSROOT: /home/runner/ps4kit-build/sysroot
     steps:
       - name: Install host tools
         run: |
-          NINJA_PKG=$(printf '%s%s-%s' nin ja build)
+          set -euo pipefail
           for i in 1 2 3; do
             sudo apt-get update && break
             sleep 10
           done
           for i in 1 2 3; do
-            sudo apt-get install -y build-essential cmake "$NINJA_PKG" glslang-tools scons \
+            sudo apt-get install -y build-essential cmake ninja-build glslang-tools scons \
               python3 python3-venv pkg-config curl git xz-utils wget lsb-release \
               software-properties-common gnupg libxml2 jq unzip && break
             sudo apt-get update
             sleep 10
             if [ "$i" = "3" ]; then exit 1; fi
           done
-          wget https://apt.llvm.org/llvm.sh
+          wget -q https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh 21
           sudo apt-get install -y clang-21 lld-21 llvm-21
@@ -33,6 +34,7 @@ jobs:
 
       - name: Install OpenOrbis
         run: |
+          set -euo pipefail
           URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.3/toolchain-llvm-18.2.zip"
           mkdir -p /tmp/openorbis-download /tmp/openorbis-extracted
           curl -L --fail "$URL" -o /tmp/openorbis.zip
@@ -45,25 +47,25 @@ jobs:
           else
             SRC=/tmp/openorbis-extracted
           fi
-          sudo mkdir -p "/opt/pacbrew/$P"
-          sudo cp -a "$SRC" "/opt/pacbrew/$P/openorbis"
-          sudo chmod -R +x "/opt/pacbrew/$P/openorbis/bin" || true
-          ls "/opt/pacbrew/$P/openorbis/include/math.h"
-          if ! grep -q "qsort_s" "/opt/pacbrew/$P/openorbis/include/stdlib.h"; then
-            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a "/opt/pacbrew/$P/openorbis/include/stdlib.h" > /dev/null
+          sudo mkdir -p "/opt/pacbrew/$PLATFORM_TAG"
+          sudo cp -a "$SRC" "/opt/pacbrew/$PLATFORM_TAG/openorbis"
+          sudo chmod -R +x "/opt/pacbrew/$PLATFORM_TAG/openorbis/bin" || true
+          ls "/opt/pacbrew/$PLATFORM_TAG/openorbis/include/math.h"
+          if ! grep -q "qsort_s" "/opt/pacbrew/$PLATFORM_TAG/openorbis/include/stdlib.h"; then
+            printf '\n#ifdef __cplusplus\nextern "C" {\n#endif\nvoid qsort_s(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *, void *), void *arg);\n#ifdef __cplusplus\n}\n#endif\n' | sudo tee -a "/opt/pacbrew/$PLATFORM_TAG/openorbis/include/stdlib.h" > /dev/null
           fi
-          sudo mkdir -p "/opt/pacbrew/$P/openorbis/cmake"
-          if [ -f "/opt/pacbrew/$P/openorbis/cmake_toolchain/openorbis.cmake" ]; then
-            echo "include(\"/opt/pacbrew/$P/openorbis/cmake_toolchain/openorbis.cmake\")" | sudo tee "/opt/pacbrew/$P/openorbis/cmake/$P.cmake"
+          sudo mkdir -p "/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake"
+          if [ -f "/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake_toolchain/openorbis.cmake" ]; then
+            echo "include(\"/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake_toolchain/openorbis.cmake\")" | sudo tee "/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake/$PLATFORM_TAG.cmake"
           else
             printf '%s\n' \
               'set(CMAKE_SYSTEM_NAME FreeBSD)' \
               'set(CMAKE_SYSTEM_PROCESSOR x86_64)' \
               'set(CMAKE_SYSTEM_VERSION 12)' \
-              "set(OPENORBIS /opt/pacbrew/$P/openorbis)" \
-              "set(OO_PS4_TOOLCHAIN /opt/pacbrew/$P/openorbis)" \
-              "set(CMAKE_SYSROOT /opt/pacbrew/$P/openorbis)" \
-              | sudo tee "/opt/pacbrew/$P/openorbis/cmake/$P.cmake"
+              "set(OPENORBIS /opt/pacbrew/$PLATFORM_TAG/openorbis)" \
+              "set(OO_PS4_TOOLCHAIN /opt/pacbrew/$PLATFORM_TAG/openorbis)" \
+              "set(CMAKE_SYSROOT /opt/pacbrew/$PLATFORM_TAG/openorbis)" \
+              | sudo tee "/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake/$PLATFORM_TAG.cmake"
           fi
           printf '%s\n' \
             '' \
@@ -72,18 +74,18 @@ jobs:
             'set(CMAKE_CXX_COMPILER_WORKS TRUE)' \
             'string(APPEND CMAKE_C_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
             'string(APPEND CMAKE_CXX_FLAGS " --ld-path=/usr/bin/ld.lld-21 -fshort-wchar")' \
-            'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
-            'string(APPEND CMAKE_EXE_LINKER_FLAGS " -Wl,--allow-multiple-definition")' \
-            "string(APPEND CMAKE_EXE_LINKER_FLAGS \" -L/opt/pacbrew/$P/openorbis/lib\")" \
+            'string(APPEND CMAKE_EXE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -Wl,--allow-multiple-definition")' \
+            "string(APPEND CMAKE_EXE_LINKER_FLAGS \" -L/opt/pacbrew/$PLATFORM_TAG/openorbis/lib\")" \
             'string(APPEND CMAKE_EXE_LINKER_FLAGS " -lkernel -lc -lm")' \
-            'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
-            'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21 -nostdlib")' \
-            | sudo tee -a "/opt/pacbrew/$P/openorbis/cmake/$P.cmake" > /dev/null
+            'string(APPEND CMAKE_SHARED_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
+            'string(APPEND CMAKE_MODULE_LINKER_FLAGS " --ld-path=/usr/bin/ld.lld-21")' \
+            | sudo tee -a "/opt/pacbrew/$PLATFORM_TAG/openorbis/cmake/$PLATFORM_TAG.cmake" > /dev/null
 
       - name: Clone kit
         run: |
-          git clone --depth 1 "https://github.com/iHaiDeeZ/$P-kit.git" "$HOME/$P-kit"
-          find "$HOME/$P-kit" -name "*.sh" -exec chmod +x {} +
+          set -euo pipefail
+          git clone --depth 1 "https://github.com/iHaiDeeZ/$PLATFORM_TAG-kit.git" "$HOME/$PLATFORM_TAG-kit"
+          find "$HOME/$PLATFORM_TAG-kit" -name "*.sh" -exec chmod +x {} +
           mkdir -p "$HOME/ps4kit-build/src" "$HOME/ps4kit-build/build" \
             "$HOME/ps4kit-build/out" "$HOME/ps4kit-build/logs" \
             "$HOME/ps4kit-build/oelf" "$HOME/ps4kit-build/host-tools/bin"
@@ -91,23 +93,16 @@ jobs:
             '' \
             'string(APPEND CMAKE_C_FLAGS " -fshort-wchar")' \
             'string(APPEND CMAKE_CXX_FLAGS " -fshort-wchar")' \
-            >> "$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake"
-          for f in $(find "$HOME/$P-kit/runtime" -name CMakeLists.txt); do
+            >> "$HOME/$PLATFORM_TAG-kit/toolchain/$PLATFORM_TAG-kit-toolchain.cmake"
+          for f in $(find "$HOME/$PLATFORM_TAG-kit/runtime" -name CMakeLists.txt); do
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
           done
-          grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/$P-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
-            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
-            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
-            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
-            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
-            sed -i 's/--script=/-Wl,--script=/g' "$f"
-            sed -i 's/--script /-Wl,--script,/g' "$f"
-            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
+          grep -rlE -- '(^|[[:space:]])--(wrap=|undefined=|--whole-archive|--no-whole-archive|--no-dependent-libraries|--script=|--script )' "$HOME/$PLATFORM_TAG-kit" --include="CMakeLists.txt" --include="*.cmake" --include="*.sh" | while read -r f; do
+            sed -i -E 's/(^|[[:space:]])--wrap=([^[:space:]]+)/\1-Wl,--wrap=\2/g; s/(^|[[:space:]])--undefined=([^[:space:]]+)/\1-Wl,--undefined=\2/g; s/(^|[[:space:]])--whole-archive/\1-Wl,--whole-archive/g; s/(^|[[:space:]])--no-whole-archive/\1-Wl,--no-whole-archive/g; s/(^|[[:space:]])--no-dependent-libraries/\1-Wl,--no-dependent-libraries/g; s/(^|[[:space:]])--script=([^[:space:]]+)/\1-Wl,--script=\2/g; s/(^|[[:space:]])--script ([^[:space:]]+)/\1-Wl,--script,\2/g' "$f"
             echo "link-patched $f"
           done
-          cat >> "$HOME/$P-kit/runtime/${P}_string.c" <<'EOF'
+          cat >> "$HOME/$PLATFORM_TAG-kit/runtime/${PLATFORM_TAG}_string.c" <<'EOF'
 
           typedef unsigned long ps4_size_t;
           void qsort_s(void *base, ps4_size_t nmemb, ps4_size_t size,
@@ -142,56 +137,65 @@ jobs:
           EOF
 
       - name: Build libcxx
-        run: bash "$HOME/$P-kit/toolchain/build-libcxx.sh"
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            bash "$HOME/$PLATFORM_TAG-kit/toolchain/build-libcxx.sh" && break
+            echo "retry $i"
+            sleep 15
+            if [ "$i" = "3" ]; then exit 1; fi
+          done
 
       - name: Check libcxx paths
         run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
+          set -euo pipefail
           CSTD=$(find "$HOME/ps4kit-build" -name cstddef 2>/dev/null | head -n 1)
-          if [ -z "$CSTD" ]; then
-            echo "ERROR: cstddef not found anywhere"
-            exit 1
-          fi
+          test -n "$CSTD"
           CXXDIR=$(dirname "$CSTD")
           mkdir -p "$SYSROOT/include/c++"
           if [ "$CXXDIR" != "$SYSROOT/include/c++/v1" ] && [ ! -e "$SYSROOT/include/c++/v1" ]; then
             ln -s "$CXXDIR" "$SYSROOT/include/c++/v1"
           fi
           if [ ! -e "$SYSROOT/libc-overlay" ]; then
-            OVERLAY=$(find "$HOME/$P-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
-            if [ -n "$OVERLAY" ]; then
-              ln -s "$OVERLAY" "$SYSROOT/libc-overlay"
-            fi
+            OVERLAY=$(find "$HOME/$PLATFORM_TAG-kit" "$HOME/ps4kit-build" -type d -name "libc-overlay" 2>/dev/null | head -n 1)
+            test -n "$OVERLAY"
+            ln -s "$OVERLAY" "$SYSROOT/libc-overlay"
           fi
           ls "$SYSROOT/include/c++/v1/cstddef"
-          ls "$SYSROOT/libc-overlay" || echo "WARNING: no libc-overlay"
+          ls "$SYSROOT/libc-overlay"
 
       - name: Build Mesa RADV
-        run: bash "$HOME/$P-kit/gpu/build-mesa.sh"
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            bash "$HOME/$PLATFORM_TAG-kit/gpu/build-mesa.sh" && break
+            echo "retry $i"
+            sleep 15
+            if [ "$i" = "3" ]; then exit 1; fi
+          done
 
       - name: Build zlib
         run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
+          set -euo pipefail
           git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git "$HOME/ps4kit-build/src/zlib"
           cd "$HOME/ps4kit-build/src/zlib"
-          mkdir -p "build-$P"
-          CFLAGS="--sysroot=/opt/pacbrew/$P/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/$P/openorbis/include"
+          mkdir -p "build-$PLATFORM_TAG"
+          CFLAGS="--sysroot=/opt/pacbrew/$PLATFORM_TAG/openorbis -target x86_64-pc-freebsd12-elf -fshort-wchar -D_GNU_SOURCE -D__PS4__ -D__OPENORBIS__ -D__ORBIS__ -DPS4 -D__BSD_VISIBLE -D_BSD_SOURCE -DHAVE_UNISTD_H -fPIC -funwind-tables -march=btver2 -O2 -isystem $SYSROOT/libc-overlay -isystem /opt/pacbrew/$PLATFORM_TAG/openorbis/include"
           for f in adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c; do
-            clang-21 $CFLAGS -c "$f" -o "build-$P/${f%.c}.o"
+            clang-21 $CFLAGS -c "$f" -o "build-$PLATFORM_TAG/${f%.c}.o"
           done
           mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
-          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" "build-$P"/*.o
+          llvm-ar-21 rcs "$SYSROOT/lib/libz.a" "build-$PLATFORM_TAG"/*.o
           llvm-ranlib-21 "$SYSROOT/lib/libz.a"
           cp -f zlib.h zconf.h "$SYSROOT/include/"
           ls -lh "$SYSROOT/lib/libz.a"
 
       - name: Build libsmb2
         run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          GEN=$(printf '%s%s' Nin ja)
+          set -euo pipefail
           git clone --depth 1 https://github.com/sahlberg/libsmb2.git "$HOME/ps4kit-build/src/libsmb2"
-          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G "$GEN" \
-            -DCMAKE_TOOLCHAIN_FILE="$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake" \
+          cmake -S "$HOME/ps4kit-build/src/libsmb2" -B "$HOME/ps4kit-build/build/libsmb2" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$HOME/$PLATFORM_TAG-kit/toolchain/$PLATFORM_TAG-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
             -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
@@ -199,18 +203,17 @@ jobs:
           cmake --build "$HOME/ps4kit-build/build/libsmb2" --target smb2 -j"$(nproc)"
           mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
           FOUND=$(find "$HOME/ps4kit-build/build/libsmb2" -name libsmb2.a | head -n 1)
-          echo "found: $FOUND"
+          test -n "$FOUND"
           cp -f "$FOUND" "$SYSROOT/lib/libsmb2.a"
           cp -rf "$HOME/ps4kit-build/src/libsmb2/include/smb2" "$SYSROOT/include/" || true
           ls -lh "$SYSROOT/lib/libsmb2.a"
 
       - name: Build libnfs
         run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          GEN=$(printf '%s%s' Nin ja)
+          set -euo pipefail
           git clone --depth 1 https://github.com/sahlberg/libnfs.git "$HOME/ps4kit-build/src/libnfs"
-          cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G "$GEN" \
-            -DCMAKE_TOOLCHAIN_FILE="$HOME/$P-kit/toolchain/$P-kit-toolchain.cmake" \
+          cmake -S "$HOME/ps4kit-build/src/libnfs" -B "$HOME/ps4kit-build/build/libnfs" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$HOME/$PLATFORM_TAG-kit/toolchain/$PLATFORM_TAG-kit-toolchain.cmake" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$SYSROOT" \
             -DCMAKE_C_FLAGS="-fshort-wchar -DENODATA=EIO -Wno-error=unused-command-line-argument" \
@@ -218,54 +221,42 @@ jobs:
           cmake --build "$HOME/ps4kit-build/build/libnfs" --target nfs -j"$(nproc)"
           mkdir -p "$SYSROOT/lib" "$SYSROOT/include"
           FOUND=$(find "$HOME/ps4kit-build/build/libnfs" -name libnfs.a | head -n 1)
-          echo "found: $FOUND"
+          test -n "$FOUND"
           cp -f "$FOUND" "$SYSROOT/lib/libnfs.a"
           cp -rf "$HOME/ps4kit-build/src/libnfs/include/nfsc" "$SYSROOT/include/" || true
           ls -lh "$SYSROOT/lib/libnfs.a"
 
       - name: Clone Godot
         run: |
-          git clone --depth 1 --branch "$P" https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
-          chmod +x "$HOME/godot/platform/$P/build.sh" "$HOME/godot/platform/$P/make-pkg.sh"
-          for f in $(find "$HOME/godot/platform/$P" -name CMakeLists.txt); do
+          set -euo pipefail
+          git clone --depth 1 --branch "$PLATFORM_TAG" https://github.com/iHaiDeeZ/godot.git "$HOME/godot"
+          chmod +x "$HOME/godot/platform/$PLATFORM_TAG/build.sh" "$HOME/godot/platform/$PLATFORM_TAG/make-pkg.sh"
+          for f in $(find "$HOME/godot/platform/$PLATFORM_TAG" -name CMakeLists.txt); do
             printf '%s\n' 'add_compile_options(-fshort-wchar)' | cat - "$f" > "$f.tmp"
             mv "$f.tmp" "$f"
           done
-          grep -rlE -- '--wrap=|--undefined=|--whole-archive|--script|--no-dependent' "$HOME/godot/platform/$P" | while read f; do
-            sed -i 's/--wrap=/-Wl,--wrap=/g' "$f"
-            sed -i 's/--undefined=/-Wl,--undefined=/g' "$f"
-            sed -i 's/--no-whole-archive/-Wl,--no-whole-archive/g' "$f"
-            sed -i 's/--whole-archive/-Wl,--whole-archive/g' "$f"
-            sed -i 's/--no-dependent-libraries/-Wl,--no-dependent-libraries/g' "$f"
-            sed -i 's/--script=/-Wl,--script=/g' "$f"
-            sed -i 's/--script /-Wl,--script,/g' "$f"
-            sed -i 's/-Wl,-Wl,/-Wl,/g' "$f"
+          grep -rlE -- '(^|[[:space:]])--(wrap=|undefined=|--whole-archive|--no-whole-archive|--no-dependent-libraries|--script=|--script )' "$HOME/godot/platform/$PLATFORM_TAG" | while read -r f; do
+            sed -i -E 's/(^|[[:space:]])--wrap=([^[:space:]]+)/\1-Wl,--wrap=\2/g; s/(^|[[:space:]])--undefined=([^[:space:]]+)/\1-Wl,--undefined=\2/g; s/(^|[[:space:]])--whole-archive/\1-Wl,--whole-archive/g; s/(^|[[:space:]])--no-whole-archive/\1-Wl,--no-whole-archive/g; s/(^|[[:space:]])--no-dependent-libraries/\1-Wl,--no-dependent-libraries/g; s/(^|[[:space:]])--script=([^[:space:]]+)/\1-Wl,--script=\2/g; s/(^|[[:space:]])--script ([^[:space:]]+)/\1-Wl,--script,\2/g' "$f"
             echo "link-patched $f"
           done
 
       - name: Build Godot template
         run: |
-          SYSROOT="$HOME/ps4kit-build/sysroot"
-          export CPATH="$SYSROOT/libc-overlay"
-          export CPATH="$CPATH:$SYSROOT/include/c++/v1"
-          export CPATH="$CPATH:$SYSROOT/include"
-          export CPLUS_INCLUDE_PATH="$SYSROOT/include/c++/v1"
-          export CPLUS_INCLUDE_PATH="$CPLUS_INCLUDE_PATH:$SYSROOT/libc-overlay"
-          export CPLUS_INCLUDE_PATH="$CPLUS_INCLUDE_PATH:$SYSROOT/include"
-          export C_INCLUDE_PATH="$SYSROOT/libc-overlay"
-          export C_INCLUDE_PATH="$C_INCLUDE_PATH:$SYSROOT/include"
+          set -euo pipefail
           export CFLAGS="-fshort-wchar"
           export CXXFLAGS="-fshort-wchar"
           cd "$HOME/godot"
-          if ! bash -x "platform/$P/build.sh" template_release; then
+          if ! bash -x "platform/$PLATFORM_TAG/build.sh" template_release; then
             echo "=== build failed, logs ==="
             find "$HOME" -name "*.log" -mmin -60 2>/dev/null | head -n 20
-            find "$HOME/ps4kit-build/logs" -type f 2>/dev/null | while read f; do
+            find "$HOME/ps4kit-build/logs" -type f 2>/dev/null | while read -r f; do
               echo "--- $f"
               tail -n 60 "$f"
             done
             exit 1
           fi
+          find "$HOME/godot/bin" -name "eboot.bin" -ls
+          ls -la "$HOME/$PLATFORM_TAG-kit/scripts/make-pkg.sh" "$HOME/$PLATFORM_TAG-kit/scripts/gp4-fix-dirs.py" || true
 
       - name: Upload template
         uses: actions/upload-artifact@v4
@@ -273,6 +264,6 @@ jobs:
           name: godot-template
           path: |
             ~/godot/bin/*/template_release/eboot.bin
-            ~/*/scripts/make-pkg.sh
-            ~/*/scripts/gp4-fix-dirs.py
+            ~/ps4-kit/scripts/make-pkg.sh
+            ~/ps4-kit/scripts/gp4-fix-dirs.py
           if-no-files-found: error
