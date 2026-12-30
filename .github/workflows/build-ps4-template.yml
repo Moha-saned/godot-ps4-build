@@ -270,12 +270,10 @@ jobs:
           export CXXFLAGS="-fshort-wchar"
           cd "$HOME/godot"
           if ! bash -x "platform/$P/build.sh" template_release; then
-            echo "=== build failed, logs ==="
-            find "$HOME" -name "*.log" -mmin -60 2>/dev/null | head -n 20
-            find "$HOME/ps4kit-build/logs" -type f 2>/dev/null | while read f; do
-              echo "--- $f"
-              tail -n 60 "$f"
-            done
+            echo "=== build log tail ==="
+            tail -n 120 "bin/$P/build-template_release.build.log" || true
+            echo "=== configure log tail ==="
+            tail -n 40 "bin/$P/build-template_release.configure.log" || true
             exit 1
           fi
 
@@ -288,4 +286,3 @@ jobs:
             ~/*/scripts/make-pkg.sh
             ~/*/scripts/gp4-fix-dirs.py
           if-no-files-found: error
-          
